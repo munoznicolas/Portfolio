@@ -1,16 +1,30 @@
 ---
+import { getCollection } from 'astro:content';
 import Layout from '../layouts/Layout.astro';
 import ProjectCard from '../components/ProjectCard.astro';
 import ImageLightbox from '../components/ImageLightbox.astro';
 import { siteConfig } from '../config/site.config';
 import { featuredProjects, crossPlatformProjects } from '../config/projects.config';
+
+const baseUrl = import.meta.env.BASE_URL.replace(/\/$/, '');
+const articles = (await getCollection('articles')).sort((a, b) =>
+  b.data.publishedDate.localeCompare(a.data.publishedDate)
+);
 ---
 
-<Layout>
+<Layout
+  title={siteConfig.defaultTitle}
+  description={siteConfig.defaultDescription}
+  type="profile"
+  schemaType="ProfilePage"
+>
   <!-- Hero Section -->
   <section class="relative overflow-hidden py-24 sm:py-32 border-b border-[#d6d3c9]">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <div class="max-w-3xl">
+        <p class="text-xs font-mono uppercase tracking-widest text-[#d9481b] font-semibold mb-4">
+          {siteConfig.specialization}
+        </p>
         <h1 class="text-4xl sm:text-6xl font-extrabold text-stone-900 tracking-tight leading-[1.1] mb-8">
           {siteConfig.headline}
         </h1>
@@ -59,6 +73,57 @@ import { featuredProjects, crossPlatformProjects } from '../config/projects.conf
       </div>
     </div>
   </section>
+
+  <!-- Technical Articles -->
+  {articles.length > 0 && (
+    <section id="articles" class="py-20 sm:py-24">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex flex-wrap items-end justify-between gap-4 mb-12">
+          <div>
+            <h2 class="text-3xl sm:text-4xl font-extrabold text-stone-900 tracking-tight">
+              Technical Articles
+            </h2>
+            <p class="text-stone-600 mt-2 max-w-xl text-sm sm:text-base">
+              Engineering notes on edge inference, multi-tenant cloud backends, and real-time distributed state.
+            </p>
+          </div>
+          <a
+            href={`${baseUrl}/articles/`}
+            class="text-xs font-mono font-semibold uppercase tracking-wider text-[#d9481b] hover:underline"
+          >
+            All Articles →
+          </a>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {articles.map((article) => (
+            <a
+              href={`${baseUrl}/articles/${article.id}/`}
+              class="group block p-6 rounded-xl bg-white border border-[#d6d3c9] hover:border-stone-900 transition-colors shadow-2xs"
+            >
+              <div class="flex items-center justify-between text-[11px] font-mono text-stone-500 mb-3">
+                <span>{article.data.publishedDate}</span>
+                <span>{article.data.readingTime}</span>
+              </div>
+              <h3 class="text-lg font-bold text-stone-900 group-hover:text-[#d9481b] transition-colors leading-snug mb-2">
+                {article.data.title}
+              </h3>
+              <p class="text-xs text-stone-600 leading-relaxed mb-4">
+                {article.data.description}
+              </p>
+              <div class="flex flex-wrap gap-1.5">
+                {article.data.tags.slice(0, 3).map((tag) => (
+                  <span class="px-2 py-0.5 text-[10px] font-mono rounded bg-[#f7f6f2] text-stone-600 border border-[#d6d3c9]">
+                    {tag}
+                  </span>
+                ))}
+              </div>
+            </a>
+          ))}
+        </div>
+      </div>
+    </section>
+  )}
 
   <!-- Enlarged Image Modal Lightbox -->
   <ImageLightbox />

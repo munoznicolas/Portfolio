@@ -1,16 +1,21 @@
 ---
 import { siteConfig } from '../config/site.config';
+import SeoHead, { type Props as SeoProps } from '../components/SeoHead.astro';
 import '../styles/global.css';
 
-interface Props {
-  title?: string;
-  description?: string;
-}
+interface Props extends SeoProps {}
 
 const {
-  title = `${siteConfig.authorName} | ${siteConfig.roleTitle}`,
-  description = siteConfig.headline,
+  title = siteConfig.defaultTitle,
+  description = siteConfig.defaultDescription,
+  image,
+  type = 'website',
+  schemaType = 'WebPage',
+  publishedTime,
+  tags,
 } = Astro.props;
+
+const baseUrl = import.meta.env.BASE_URL.replace(/\/$/, '');
 ---
 
 <!doctype html>
@@ -20,15 +25,17 @@ const {
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <!-- MANDATORY: Declare support for both light and dark themes to prevent FOUC -->
     <meta name="color-scheme" content="light dark" />
-    <link rel="icon" type="image/svg+xml" href={`${import.meta.env.BASE_URL.replace(/\/$/, '')}/favicon.svg`} />
+    <link rel="icon" type="image/svg+xml" href={`${baseUrl}/favicon.svg`} />
     <meta name="generator" content={Astro.generator} />
-    <title>{title}</title>
-    <meta name="description" content={description} />
-
-    <!-- Open Graph / Meta -->
-    <meta property="og:type" content="website" />
-    <meta property="og:title" content={title} />
-    <meta property="og:description" content={description} />
+    <SeoHead
+      title={title}
+      description={description}
+      image={image}
+      type={type}
+      schemaType={schemaType}
+      publishedTime={publishedTime}
+      tags={tags}
+    />
 
     <!-- Mermaid Client Rendering — Technical Ink on Warm Paper -->
     <script>
@@ -79,12 +86,12 @@ const {
       document.addEventListener('astro:page-load', renderMermaidDiagrams);
     </script>
   </head>
-  <body class="bg-[#f7f6f2] text-stone-900 min-h-screen flex flex-col antialiased selection:bg-[#d9481b] selection:text-white">
+  <body id="top" class="bg-[#f7f6f2] text-stone-900 min-h-screen flex flex-col antialiased selection:bg-[#d9481b] selection:text-white">
     <!-- Sticky Architectural Navigation -->
     <header class="sticky top-0 z-50 backdrop-blur-md bg-[#f7f6f2]/90 border-b border-[#d6d3c9] transition-all">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
         <!-- Brand / Monogram -->
-        <a href={import.meta.env.BASE_URL} class="flex items-center gap-3 group">
+        <a href={`${baseUrl}/`} class="flex items-center gap-3 group">
           <div class="w-8 h-8 rounded-md bg-[#18181b] text-white flex items-center justify-center font-mono font-bold text-xs tracking-wider shadow-sm group-hover:bg-[#d9481b] transition-colors">
             NM
           </div>
@@ -96,8 +103,9 @@ const {
 
         <!-- Navigation Links -->
         <nav class="hidden md:flex items-center gap-8 text-xs font-semibold uppercase tracking-wider text-stone-600">
-          <a href={`${import.meta.env.BASE_URL.replace(/\/$/, '')}/#architecture`} class="hover:text-stone-950 transition-colors">Featured Projects</a>
-          <a href={`${import.meta.env.BASE_URL.replace(/\/$/, '')}/#cross-platform`} class="hover:text-[#d9481b] transition-colors">Technical Explorations</a>
+          <a href={`${baseUrl}/#architecture`} class="hover:text-stone-950 transition-colors">Featured Projects</a>
+          <a href={`${baseUrl}/#cross-platform`} class="hover:text-[#d9481b] transition-colors">Technical Explorations</a>
+          <a href={`${baseUrl}/articles/`} class="hover:text-[#d9481b] transition-colors">Articles</a>
         </nav>
 
         <!-- Actions -->
@@ -127,5 +135,24 @@ const {
     <main class="flex-1">
       <slot />
     </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-[#d6d3c9] bg-[#f7f6f2]">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-stone-600">
+        <div>
+          <span class="font-semibold text-stone-900">{siteConfig.authorName}</span>
+          <span class="mx-1.5 text-stone-400">·</span>
+          <span class="font-mono text-stone-500">@{siteConfig.username}</span>
+          <span class="mx-1.5 text-stone-400">·</span>
+          <span>{siteConfig.location}</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-5 font-mono">
+          <a href={`${baseUrl}/articles/`} class="hover:text-stone-950 transition-colors">Articles</a>
+          <a href={siteConfig.githubUrl} target="_blank" rel="noopener noreferrer" class="hover:text-stone-950 transition-colors">GitHub</a>
+          <a href={siteConfig.linkedinUrl} target="_blank" rel="noopener noreferrer" class="hover:text-stone-950 transition-colors">LinkedIn</a>
+          <a href={`mailto:${siteConfig.email}`} class="hover:text-stone-950 transition-colors">Email</a>
+        </div>
+      </div>
+    </footer>
   </body>
 </html>

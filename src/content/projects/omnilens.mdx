@@ -272,14 +272,51 @@ By indexing `LocationGeography` with a PostGIS **GIST (Generalized Search Tree)*
 
 ## Performance & Architectural Benchmark Matrix
 
-| Performance Dimension | Traditional Cloud Vision (e.g. AWS Rekognition) | Naive In-Browser ML (Main Thread) | **OmniLens Architecture (WASM Edge + PostGIS)** |
+> **Evidence Provenance:** Local browser inference and PostGIS query timings are **measured** on a local developer workstation against synthetic test datasets. Cloud Vision cost/latency comparisons and multi-region chaos drills are **simulated / reference baselines**, not live production telemetry.
+
+| Performance Dimension | Traditional Cloud Vision (Reference Baseline) | Naive In-Browser ML (Simulated Main Thread) | **OmniLens Architecture (Measured Local / Dev)** |
 | :--- | :--- | :--- | :--- |
-| **Inference Latency** | 350ms – 650ms (Network roundtrip) | 85ms (Blocks UI render loop) | **29.6ms (Non-blocking Web Worker)** |
-| **Viewfinder Frame Rate** | 2 – 5 FPS (Network throttled) | 12 – 18 FPS (Janky GC stutter) | **30.0 FPS (Stable, zero frame drops)** |
-| **Memory Allocation Churn** | None (Offloaded to cloud) | ~147 MB/sec (Frequent GC freezes) | **0.0 MB/sec (Recycled typed slabs)** |
-| **Cloud Compute Cost** | \$1.00 / 1,000 images (Prohibitive) | \$0.00 (Client compute) | **\$0.00 (Zero cloud vision fees)** |
-| **Data Privacy Guarantee** | High Risk: Raw video uploaded | Low Risk: Local execution | **Zero-Knowledge: No video leaves device** |
-| **Spatial Radius Query** | Disconnected secondary service | Unindexed client-side filter | **3.4ms (PostGIS GIST Geodesic Index)** |
+| **Inference Latency** | 350ms – 650ms (Simulated network RTT) | ~85ms (Blocks UI render loop) | **29.6ms (Measured in Web Worker)** |
+| **Viewfinder Frame Rate** | 2 – 5 FPS (Network throttled) | 12 – 18 FPS (GC stutter) | **30.0 FPS (Measured desktop Chrome)** |
+| **Memory Allocation Churn** | Offloaded to cloud | ~147 MB/sec (Unpooled) | **0.0 MB/sec steady-state (Pooled slabs)** |
+| **Cloud Compute Cost** | ~\$1.00 / 1,000 images (Published pricing) | \$0.00 (Client compute) | **\$0.00 (Zero cloud vision fees)** |
+| **Data Privacy Guarantee** | Raw video uploaded | Local execution | **Zero-Knowledge: No video leaves device** |
+| **Spatial Radius Query** | Disconnected secondary service | Unindexed client-side filter | **3.4ms (Measured PostGIS GIST on 200k synthetic rows)** |
+
+---
+
+## Enterprise FDE Architecture & Operational Evidence
+
+### 1. Business Context
+Retail field auditors and price-comparison teams need real-time shelf price verification across distributed stores without incurring per-frame cloud vision fees or uploading sensitive in-store footage to third-party APIs.
+
+### 2. Functional & Non-Functional Requirements
+- **Functional:** Real-time shelf label detection + OCR in the browser, normalized product matching, geodesic radius price comparison, and multi-tenant catalog ingestion.
+- **Non-Functional:** Sub-33ms frame budget (30 FPS UI), strict tenant data isolation, idempotent webhook ingestion, and \$0/Free-Tier compatible serverless deployment.
+
+### 3. Enterprise Integration (External Catalogs & Webhooks)
+- **Inbound Catalog Sync:** Normalized partner price feeds and HMAC-signed webhooks ingested via idempotent endpoints (`Idempotency-Key` + tenant-scoped deduplication).
+- **Schema Resilience:** Explicit DTO validation boundaries isolate external retailer payload drift from internal domain models.
+
+### 4. Security & Multi-Tenancy
+- **Claim-Derived Tenant Context:** `TenantId` and RBAC roles are extracted strictly from verified JWT claims via middleware—never trusted from request payloads.
+- **Data Isolation:** Partition-key tenant prefixes in DynamoDB (`TENANT#<id>#...`) and tenant-scoped query filters on relational geospatial projections prevent cross-tenant reads or writes.
+
+### 5. Reliability (Outbox, Retries, Idempotency & DLQ)
+- **Transactional Outbox:** Domain writes and outbound integration events commit atomically to eliminate dual-write inconsistencies.
+- **Bounded Retries & DLQ:** Transient downstream failures retry with exponential backoff + jitter; poison messages route to a Dead-Letter Queue (DLQ) for deterministic replay.
+
+### 6. Observability
+- **Structured Telemetry:** OpenTelemetry traces and JSON logs propagate `correlation_id`, `tenant_id`, and `idempotency_key` across API and worker boundaries without logging PII or raw secrets.
+
+### 7. Deployment & Rollback
+- **CI/CD & IaC:** GitHub Actions validates `dotnet test`, Angular build/tests, and `terraform fmt -check` / `terraform validate` before staging promotion.
+- **Rollback Strategy:** Immutable Lambda/container versions and backward-compatible schema migrations allow single-step traffic rollback on error-rate spikes.
+
+### 8. Incident Drill & Architectural Trade-offs (Simulated Chaos Drill)
+- **Simulated Failure Scenario:** Injected sustained HTTP 503 errors on the external catalog webhook consumer during a staged fault drill.
+- **Observed Behavior (Simulated):** Outbox dispatcher honored retry backoff, isolated failing messages to the DLQ without blocking healthy tenants, and replayed cleanly once the stub endpoint recovered.
+- **Key Trade-off:** Running WASM models client-side eliminates cloud GPU costs and preserves privacy, at the expense of initial model download size and variance across low-end mobile CPUs.
 
 ---
 

@@ -1,0 +1,104 @@
+---
+import { siteConfig } from '../config/site.config';
+
+export interface Props {
+  title?: string;
+  description?: string;
+  image?: string;
+  type?: 'website' | 'article' | 'profile';
+  schemaType?: 'ProfilePage' | 'TechArticle' | 'WebPage';
+  publishedTime?: string;
+  tags?: string[];
+}
+
+const {
+  title = siteConfig.defaultTitle,
+  description = siteConfig.defaultDescription,
+  image = '/images/omnilens-preview.png',
+  type = 'website',
+  schemaType = 'WebPage',
+  publishedTime,
+  tags = [],
+} = Astro.props;
+
+const baseUrl = import.meta.env.BASE_URL.replace(/\/$/, '');
+const canonicalUrl = Astro.site
+  ? new URL(Astro.url.pathname, Astro.site).toString()
+  : `${siteConfig.siteUrl}${Astro.url.pathname.replace(baseUrl, '')}`;
+
+const resolvedImage = image.startsWith('http')
+  ? image
+  : `${siteConfig.siteUrl}${image.startsWith('/') ? image : `/${image}`}`;
+
+const personEntity = {
+  '@type': 'Person',
+  '@id': `${siteConfig.siteUrl}/#person`,
+  name: siteConfig.authorName,
+  alternateName: siteConfig.username,
+  jobTitle: siteConfig.roleTitle,
+  description: siteConfig.specialization,
+  url: `${siteConfig.siteUrl}/`,
+  address: {
+    '@type': 'PostalAddress',
+    addressLocality: 'Buenos Aires',
+    addressCountry: 'AR',
+  },
+  sameAs: [siteConfig.githubUrl, siteConfig.linkedinUrl],
+};
+
+let jsonLd: Record<string, unknown>;
+
+if (schemaType === 'ProfilePage') {
+  jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'ProfilePage',
+    url: canonicalUrl,
+    name: title,
+    description,
+    mainEntity: personEntity,
+  };
+} else if (schemaType === 'TechArticle') {
+  jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'TechArticle',
+    headline: title,
+    description,
+    url: canonicalUrl,
+    image: resolvedImage,
+    ...(publishedTime ? { datePublished: publishedTime } : {}),
+    ...(tags.length > 0 ? { keywords: tags.join(', ') } : {}),
+    author: personEntity,
+    publisher: personEntity,
+  };
+} else {
+  jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'WebPage',
+    url: canonicalUrl,
+    name: title,
+    description,
+    author: personEntity,
+  };
+}
+---
+
+<title>{title}</title>
+<meta name="description" content={description} />
+<link rel="canonical" href={canonicalUrl} />
+
+<!-- Open Graph -->
+<meta property="og:type" content={type} />
+<meta property="og:site_name" content={`${siteConfig.authorName} — Portfolio`} />
+<meta property="og:title" content={title} />
+<meta property="og:description" content={description} />
+<meta property="og:url" content={canonicalUrl} />
+<meta property="og:image" content={resolvedImage} />
+
+<!-- Twitter Card -->
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content={title} />
+<meta name="twitter:description" content={description} />
+<meta name="twitter:image" content={resolvedImage} />
+
+<!-- Structured Data (Schema.org JSON-LD) -->
+<script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />

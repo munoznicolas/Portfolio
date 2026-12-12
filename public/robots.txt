@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://munoznicolas.github.io/Portfolio/sitemap-index.xml

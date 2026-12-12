@@ -114,3 +114,28 @@ graph TD
    - **Atrasado, reponer:** Current interval exceeds **130%** of historical average.
    - **Te toca pronto:** Current interval falls between **80% and 130%**.
    - **Al día:** Current interval is below **80%**.
+
+---
+
+## Enterprise FDE Architecture & Operational Evidence
+
+### 1. Business Context & Requirements
+- **Problem:** Households repeatedly run out of staples because grocery portals optimize for promotions rather than replenishment cadence, while third-party trackers demand manual logging or cloud receipt uploads.
+- **Requirements:** Zero-server privacy, resilience against undocumented e-commerce OMS schema drift, and non-intrusive sync within active browser sessions.
+
+### 2. Integration, Security & Reliability
+- **Adapter Pattern & Schema Drift Defense:** OMS order payloads are parsed through defensive normalizers that tolerate missing fields, currency/unit formatting changes, and partial API responses without crashing the popup.
+- **Security & Privacy:** Strictly scoped Manifest V3 permissions (`storage`, host permission limited to Carrefour); all order data remains inside `chrome.storage.local` with zero external telemetry.
+- **Reliability:** Incremental order caching with defensive request pacing and backoff prevents HTTP 429 rate-limiting on the retailer's backend.
+
+### 3. Observability, Deployment & Trade-offs
+- **Observability:** Local sync diagnostics surface last-sync timestamp, cached order count, and schema-warning counters directly in the extension UI.
+- **Deployment:** Automated unit test suite (`npm test`) and Playwright popup verification with mocked `chrome.storage.local` state.
+- **Trade-off:** Client-side cookie-authenticated sync avoids backend infrastructure costs (\$0), but depends on the user maintaining an active browser session on the retailer site.
+
+### 4. Verification & Performance (Measured vs. Simulated)
+
+| Verification Dimension | Result | Evidence Type |
+| :--- | :--- | :--- |
+| **Replenishment heuristic & parser tests** | Passing automated `npm test` suite | **Measured** (deterministic unit tests) |
+| **Popup rendering & classification table** | Verified via Playwright E2E with synthetic order fixtures | **Simulated** (mocked `chrome.storage.local` orders) |
