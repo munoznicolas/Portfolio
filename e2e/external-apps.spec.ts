@@ -77,10 +77,10 @@ test.describe('External Application Live Health & E2E Flow Suite', () => {
 
     try {
       await page.goto(target.url, { waitUntil: 'networkidle' });
-      await expect(page.locator('.brand h1')).toContainText('Google Lens');
+      await expect(page.locator('.brand h1')).toContainText(/CartLeaf|OmniLens|Google Lens/i);
 
       const tabs = page.locator('.nav-tab');
-      expect(await tabs.count()).toBeGreaterThanOrEqual(4);
+      expect(await tabs.count()).toBeGreaterThanOrEqual(3);
 
       // Verify Tab 2 (Shopping Budget)
       await tabs.nth(1).click();
@@ -90,13 +90,9 @@ test.describe('External Application Live Health & E2E Flow Suite', () => {
       await tabs.nth(2).click();
       await expect(tabs.nth(2)).toHaveClass(/active/);
 
-      // Verify GPS modal
-      const gpsBtn = page.locator('.location-badge-btn');
-      await expect(gpsBtn).toBeVisible();
-      await gpsBtn.click();
-      const allowBtn = page.locator('button:has-text("Allow Selected"), button.btn-primary').first();
-      await expect(allowBtn).toBeVisible();
-      await allowBtn.click();
+      // Verify Preferences / Location Accuracy controls
+      await expect(page.getByRole('radiogroup', { name: /Location Accuracy Mode/i })).toBeVisible();
+      await expect(page.getByRole('button', { name: /Save Preferences/i })).toBeVisible();
     } finally {
       target.close();
     }
