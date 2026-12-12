@@ -1,0 +1,78 @@
+---
+title: "Building a Browser-Based Computer Vision Pipeline with ONNX Runtime"
+seoTitle: "Browser CV Pipeline with ONNX Runtime Web | Nicolas Muñoz"
+description: "How to run 30 FPS DBNet and CRNN inference in the browser using ONNX Runtime Web, Web Workers, Transferable ArrayBuffers, and pooled Float32Array slabs."
+publishedDate: "2026-04-01"
+readingTime: "7 min read"
+tags: ["ONNX Runtime Web", "WebAssembly", "Web Workers", "Computer Vision", "TypeScript"]
+relatedProject: "omnilens"
+---
+
+Running real-time OCR and object detection directly in the browser removes cloud vision egress costs and keeps raw camera frames on the user's device. However, naive browser ML implementations stall the main UI thread and trigger severe garbage-collection pauses.
+
+This article documents the architecture used in **OmniLens** to sustain smooth camera-overlay inference with **ONNX Runtime Web (WASM)**, dedicated **Web Workers**, and zero-copy **Transferable `ArrayBuffer`** handshakes.
+
+## 1. Why Main-Thread Inference Breaks at 30 FPS
+
+A single `640 × 640 × 3` normalized RGB float32 tensor consumes `640 × 640 × 3 × 4 bytes ≈ 4.91 MB`.
+
+Allocating a fresh `Float32Array` on every frame at 30 FPS produces **~147 MB/s** of short-lived heap pressure. Even if WASM inference finishes in under 30 ms, V8 major GC cycles freeze the main thread for 50–100 ms, breaking viewfinder responsiveness.
+
+## 2. Two-Stage Pipeline Inside a Dedicated Web Worker
+
+To decouple UI rendering from inference, the main thread captures frames via `requestAnimationFrame` and transfers ownership of the underlying `ArrayBuffer` to a dedicated worker:
+
+```mermaid
+graph LR
+    Cam["MediaStream (1080p)"] --> Main["Main Thread (Capture + HUD)"]
+    Main -->|"postMessage(..., [buffer])"| Worker["Dedicated Web Worker"]
+    Worker --> Pool["BucketedTensorPool"]
+    Pool --> DBNet["Stage 1: DBNet (Text Boxes)"]
+    DBNet --> CRNN["Stage 2: CRNN (CTC OCR)"]
+    CRNN -->|"Bounding Boxes + Tokens"| Main
+```
+
+1. **Stage 1 — DBNet (Text Detection):** Produces probability maps and polygon bounding boxes for price tags and product labels.
+2. **Stage 2 — CRNN (Character Recognition):** Crops only detected regions and runs greedy CTC decoding, avoiding full-frame OCR overhead.
+
+## 3. Eliminating GC Churn with a Bucketed Tensor Pool
+
+Instead of allocating new typed arrays per frame, tensors are checked out from a fixed-capacity pool keyed by element count:
+
+```typescript
+export class BucketedTensorPool {
+  private static readonly MAX_PER_BUCKET = 8;
+  private readonly buckets = new Map<number, Float32Array[]>();
+
+  acquire(length: number): Float32Array {
+    const list = this.buckets.get(length);
+    return list && list.length > 0 ? list.pop()! : new Float32Array(length);
+  }
+
+  release(tensor: Float32Array): void {
+    const list = this.buckets.get(tensor.length) ?? [];
+    if (list.length < BucketedTensorPool.MAX_PER_BUCKET) {
+      list.push(tensor);
+      this.buckets.set(tensor.length, list);
+    }
+  }
+}
+```
+
+When passing a buffer across the worker boundary, list `[tensor.buffer]` in the `postMessage` transfer list so ownership moves in `O(1)` without deep cloning.
+
+## 4. Handling Cold Starts, Backpressure, and Fallbacks
+
+- **Drop-while-busy backpressure:** If the worker is still processing frame `N` when frame `N+1` arrives, drop frame `N+1` rather than queuing unbounded frames.
+- **Model warmup:** Run a single dummy tensor through both ONNX sessions during worker initialization so JIT/WASM compilation completes before the first user scan.
+- **Graceful degradation:** Fall back from WebGPU/SIMD multi-threaded WASM to single-threaded WASM when `Cross-Origin-Opener-Policy` / `Cross-Origin-Embedder-Policy` headers are unavailable.
+
+## 5. Measured vs. Simulated Performance Notes
+
+| Metric | Observation | Provenance |
+| :--- | :--- | :--- |
+| **WASM inference (DBNet + CRNN)** | ~29.6 ms on desktop Chrome | Measured locally (dev workstation, 1080p feed) |
+| **Steady-state tensor allocation** | 0 new slabs after warmup | Verified via pool unit/instrumentation tests |
+| **Cloud Vision latency & cost** | 350–650 ms, ~\$1.00 / 1k frames | Reference baseline (published cloud pricing & simulated RTT) |
+
+Separating measured local telemetry from reference baselines keeps architectural trade-offs honest when evaluating edge inference vs. server-side pipelines.

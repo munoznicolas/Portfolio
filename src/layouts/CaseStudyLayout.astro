@@ -12,6 +12,7 @@ interface Props {
   metrics?: { label: string; value: string }[];
   githubUrl?: string;
   demoUrl?: string;
+  coverImage?: string;
   aiMultiplierStory?: string;
 }
 
@@ -25,11 +26,26 @@ const {
   metrics = [],
   githubUrl,
   demoUrl,
+  coverImage,
   aiMultiplierStory,
 } = Astro.props;
+
+const rawDescription = tagline.length >= 80
+  ? tagline
+  : `${title}: ${tagline}. Engineering case study on ${category} by ${siteConfig.authorName} (${siteConfig.username}).`;
+const seoDescription = rawDescription.length > 158
+  ? `${rawDescription.slice(0, 155).trimEnd()}...`
+  : rawDescription;
 ---
 
-<Layout title={`${title} | Case Study — ${siteConfig.authorName}`} description={tagline}>
+<Layout
+  title={`${title} | Case Study — ${siteConfig.authorName}`}
+  description={seoDescription}
+  image={coverImage}
+  type="article"
+  schemaType="TechArticle"
+  tags={techStack}
+>
   <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-20">
     <!-- Breadcrumb & Back Link -->
     <div class="mb-10 flex items-center text-xs text-stone-500 font-mono">

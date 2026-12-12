@@ -1,0 +1,62 @@
+---
+title: "Building an Authoritative Multiplayer Backend with WebSockets & Redis Adapter"
+seoTitle: "Authoritative WebSocket Multiplayer with Redis | Nicolas Muñoz"
+description: "Architecting a server-authoritative Socket.io multiplayer engine with TSyringe DI, Redis Pub/Sub horizontal scaling, turn timers, and NgRx state recovery."
+publishedDate: "2026-04-10"
+readingTime: "6 min read"
+tags: ["Node.js", "Socket.io", "Redis", "TypeScript", "Distributed Systems"]
+relatedProject: "cartas-politicas"
+---
+
+In turn-based multiplayer games, trusting client-computed state invites desynchronization and tampering. If two players submit actions simultaneously—or one drops offline mid-turn—the backend must be the sole arbiter of match legality and state progression.
+
+This article breaks down the server-authoritative WebSocket architecture behind **Cartas Políticas**, built with **Node.js, TypeScript, TSyringe, Socket.io, Redis Adapter, and Angular NgRx**.
+
+## 1. Server-Authoritative Turn Adjudication
+
+Clients never emit new match state; they emit **intents** (`PLAY_CARD`, `END_TURN`, `RECONNECT_MATCH`). The BFF validates authentication, turn ownership, card ownership, and phase timers before mutating state:
+
+```mermaid
+sequenceDiagram
+    participant C1 as Player 1 (NgRx)
+    participant N1 as Node Instance A
+    participant R as Redis Pub/Sub Adapter
+    participant N2 as Node Instance B
+    participant C2 as Player 2 (NgRx)
+
+    C1->>N1: emit("PLAY_CARD", { matchId, cardId, seq })
+    N1->>N1: Validate turn + rules + monotonic seq
+    N1->>R: Publish room delta (match:<id>)
+    R-->>N1: Fan-out to local sockets
+    R-->>N2: Fan-out to remote sockets
+    N1-->>C1: MATCH_STATE_UPDATED (v+1)
+    N2-->>C2: MATCH_STATE_UPDATED (v+1)
+```
+
+## 2. Scaling Horizontally with `@socket.io/redis-adapter`
+
+A single Node.js process keeps Socket.io rooms in memory. Once you deploy two or more replicas behind a load balancer, a player on Instance A cannot receive broadcasts emitted from Instance B unless you attach a Pub/Sub backplane:
+
+- Configure `@socket.io/redis-adapter` with dedicated publish/subscribe Redis clients.
+- Persist authoritative match snapshots in MongoDB (and optionally cache hot match locks in Redis with optimistic versioning `version + 1`) so any replica can adjudicate a turn or serve a reconnect snapshot.
+
+## 3. Clean Testing via TSyringe Dependency Injection
+
+By injecting `IMatchRepository` and `ISocketGateway` via **TSyringe**, the entire adjudication engine can be tested deterministically in Jest using `mongodb-memory-server` and a fake socket gateway—no live Redis or external database required in CI.
+
+```typescript
+if (match.version !== command.expectedVersion) {
+  throw new ConflictError("Stale client state; request full snapshot resync.");
+}
+```
+
+## 4. Reconnection & State Recovery on the Client
+
+On mobile or unstable networks, WebSockets will drop. On `reconnect`, the NgRx client dispatches `[Match] RequestSnapshot`, and the server returns the latest authoritative state filtered to remove opponent hidden hand cards.
+
+## 5. Measured vs. Simulated Results
+
+| Dimension | Evidence Type | Notes |
+| :--- | :--- | :--- |
+| **Rule adjudication & BFF integration tests** | Measured | Automated Jest suite against `mongodb-memory-server` |
+| **Multi-instance Redis fan-out under burst load** | Simulated / Planned | Verified architecturally and in local multi-process staging tests; not yet benchmarked under production traffic |

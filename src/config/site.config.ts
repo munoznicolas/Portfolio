@@ -1,6 +1,12 @@
 export interface SiteConfig {
   authorName: string;
+  username: string;
   roleTitle: string;
+  specialization: string;
+  location: string;
+  siteUrl: string;
+  defaultTitle: string;
+  defaultDescription: string;
   headline: string;
   bio: string;
   githubUrl: string;
@@ -11,9 +17,15 @@ export interface SiteConfig {
 
 export const siteConfig: SiteConfig = {
   authorName: "Nicolas Muñoz",
+  username: "munoznicolas",
   roleTitle: "Software Developer",
+  specialization: "Software Developer | Backend Engineering, .NET, Distributed Systems & Enterprise Integration",
+  location: "Buenos Aires, Argentina",
+  siteUrl: "https://munoznicolas.github.io/Portfolio",
+  defaultTitle: "Nicolas Muñoz | Software Developer - Backend & Systems Integration",
+  defaultDescription: "Portfolio of Nicolas Muñoz (munoznicolas), Software Developer specializing in .NET, backend engineering, distributed systems, and enterprise integration.",
   headline: "Building reliable systems and exploring what AI makes possible.",
-  bio: "I build backend services, distributed applications, and practical AI-powered tools. From production systems in Go and .NET to browser-based computer vision, I focus on solving engineering problems with maintainable software.",
+  bio: "Software Developer based in Buenos Aires specializing in backend engineering, .NET, distributed systems, and enterprise integration. From customer-facing enterprise platforms at Accenture to edge computer vision and real-time multiplayer engines, I ship verifiable, maintainable software.",
   githubUrl: "https://github.com/munoznicolas",
   linkedinUrl: "https://www.linkedin.com/in/nicolasarielmunoz",
   email: "munoz_nicolas@hotmail.com",

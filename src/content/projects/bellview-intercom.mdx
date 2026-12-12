@@ -106,3 +106,28 @@ graph TD
    Eliminated cloud credential leakage by storing SIP passwords and WebService credentials encrypted on disk using `System.Security.Cryptography.ProtectedData` (Windows Data Protection API).
 3. **Hardware Door Relay Control:**  
    Supports dual unlock mechanisms: asynchronous JSON-RPC 2.0 over HTTP with Basic Authentication, and in-band DTMF audio tones (`31` / `32`) during active conversations.
+
+---
+
+## Enterprise FDE Architecture & Operational Evidence
+
+### 1. Business Context & Requirements
+- **Problem:** Building occupants and reception desks miss visitors when IP door stations rely on battery-throttled mobile push apps or cloud relays.
+- **Requirements:** LAN-direct SIP signaling, zero-answer H.264 early-media preview, local-only credential storage, and deterministic audit logging of every door-strike trigger.
+
+### 2. Integration, Security & Reliability
+- **Hardware Integration:** Direct SIP/RTP integration with Commsmundi-compatible door stations plus dual-path relay actuation (JSON-RPC 2.0 + in-band DTMF fallback).
+- **Security:** All SIP and HTTP Basic credentials are encrypted at rest via Windows **DPAPI** (`ProtectedData`) bound to the local machine/user scope; zero cloud credential storage.
+- **Reliability:** Automatic SIP registration renewal with exponential backoff on LAN/NIC state changes, and explicit strike confirmation timeouts to prevent stuck relay states.
+
+### 3. Observability, Deployment & Trade-offs
+- **Observability:** Structured local audit trail recording incoming rings, answered calls, and door-strike commands (timestamp, operator session, relay target, outcome).
+- **Deployment:** Self-contained .NET 10 WPF Release builds validated via `dotnet test BellView.sln --configuration Release` in CI.
+- **Trade-off:** Direct LAN SIP avoids cloud latency and recurring SaaS fees, but requires local network reachability (or VPN) rather than roaming cellular access.
+
+### 4. Verification & Performance (Measured vs. Simulated)
+
+| Verification Dimension | Result | Evidence Type |
+| :--- | :--- | :--- |
+| **Core domain, DPAPI & relay unit tests** | Passing `dotnet test` (Release) | **Measured** (automated test suite) |
+| **H.264 early-media latency & physical relay actuation** | Validated on local LAN hardware / simulated SIP stubs | **Simulated / Lab-verified** (depends on LAN & door station firmware) |

@@ -165,3 +165,29 @@ On the frontend, race conditions between incoming socket events and local user g
 - Optimistic UI lock prevents double clicks while awaiting network transmission.
 - Server returns authoritative WebSocket event $\rightarrow$ Dispatches `[Socket] MatchStateReceived`.
 - Reducer updates state immutably; component re-renders seamlessly with Angular OnPush change detection.
+
+---
+
+## Enterprise FDE Architecture & Operational Evidence
+
+### 1. Business Context & Requirements
+- **Problem:** Turn-based multiplayer games suffer from client-side tampering, race conditions on simultaneous plays, and state loss when mobile players disconnect.
+- **Requirements:** Server-authoritative rule enforcement, deterministic turn timers, hidden-hand privacy (never leaking opponent cards to the client), and horizontal WebSocket scalability.
+
+### 2. Integration, Security & Reliability
+- **Horizontal Fan-Out:** Designed for multi-replica Socket.io scaling via `@socket.io/redis-adapter` Pub/Sub so match rooms stay synchronized across Node.js instances.
+- **Security:** JWT-authenticated handshakes, server-side turn ownership verification, and monotonic state versioning (`expectedVersion`) to reject stale or replayed actions.
+- **Reconnection Recovery:** Disconnected clients request a full server-filtered snapshot on reconnect, restoring exact board and timer state without exposing hidden opponent cards.
+
+### 3. Observability, Deployment & Trade-offs
+- **Observability:** Structured JSON logging with `matchId`, `playerId`, and `turnNumber` correlation fields for deterministic post-match audit trails.
+- **Deployment:** Automated build and Jest integration test suite (`mongodb-memory-server`) in CI/CD; stateless BFF instances support rolling deploys and rollback.
+- **Trade-off:** Enforcing strict server-side adjudication adds one network RTT per card play compared to optimistic client resolution, trading ~20–50ms of perceived latency for zero state divergence.
+
+### 4. Performance & Verification (Measured vs. Simulated)
+
+| Verification Dimension | Result | Evidence Type |
+| :--- | :--- | :--- |
+| **BFF rule adjudication & turn-loop tests** | Passing Jest suite (`mongodb-memory-server`) | **Measured** (automated CI/local tests) |
+| **Angular SPA build & E2E lobby flow** | Verified via build + Playwright smoke test | **Measured** (automated build/E2E) |
+| **Multi-instance Redis fan-out under burst load** | Architecture ready via Redis Adapter | **Simulated / Planned** (not yet benchmarked in production) |
