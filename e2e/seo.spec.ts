@@ -66,10 +66,6 @@ const ROUTES = [
   '/projects/ts2mermaid/',
   '/projects/curriculahub/',
   '/projects/ac-license-center/',
-  '/articles/',
-  '/articles/onnx-runtime-web-cv-pipeline/',
-  '/articles/multi-tenant-dotnet10-aws-lambda-dynamodb/',
-  '/articles/authoritative-websocket-multiplayer-redis/',
 ];
 
 test.describe('Portfolio Technical SEO & Structured Data Audit', () => {
@@ -84,7 +80,7 @@ test.describe('Portfolio Technical SEO & Structured Data Audit', () => {
     server?.close();
   });
 
-  test('robots.txt and sitemap-index.xml exist and index all projects & articles', async ({ request }) => {
+  test('robots.txt and sitemap-index.xml exist and index all projects', async ({ request }) => {
     expect(fs.existsSync(path.join(distDir, 'robots.txt'))).toBeTruthy();
     expect(fs.existsSync(path.join(distDir, 'sitemap-index.xml'))).toBeTruthy();
 
@@ -150,7 +146,7 @@ test.describe('Portfolio Technical SEO & Structured Data Audit', () => {
         expect(ld.mainEntity?.name).toBe('Nicolas Muñoz');
         expect(ld.mainEntity?.alternateName).toBe('munoznicolas');
         expect(ld.mainEntity?.sameAs).toContain('https://github.com/munoznicolas');
-      } else if (route.startsWith('/articles/') && route !== '/articles/') {
+      } else if (route.startsWith('/projects/')) {
         expect(ld['@type']).toBe('TechArticle');
         expect(ld.author?.['@type']).toBe('Person');
         expect(ld.author?.sameAs).toContain('https://github.com/munoznicolas');
