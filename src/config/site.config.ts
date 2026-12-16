@@ -13,6 +13,7 @@ export interface SiteConfig {
   linkedinUrl: string;
   email: string;
   repoBaseUrl: string;
+  wipOverlay: boolean;
 }
 
 export const siteConfig: SiteConfig = {
@@ -30,4 +31,5 @@ export const siteConfig: SiteConfig = {
   linkedinUrl: "https://www.linkedin.com/in/nicolasarielmunoz",
   email: "munoz_nicolas@hotmail.com",
   repoBaseUrl: "https://github.com/munoznicolas",
+  wipOverlay: true,
 };
