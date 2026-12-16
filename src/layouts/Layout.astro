@@ -1,6 +1,7 @@
 ---
 import { siteConfig } from '../config/site.config';
 import SeoHead, { type Props as SeoProps } from '../components/SeoHead.astro';
+import WipOverlay from '../components/WipOverlay.astro';
 import '../styles/global.css';
 
 interface Props extends SeoProps {}
@@ -86,9 +87,16 @@ const baseUrl = import.meta.env.BASE_URL.replace(/\/$/, '');
       document.addEventListener('astro:page-load', renderMermaidDiagrams);
     </script>
   </head>
-  <body id="top" class="bg-[#f7f6f2] text-stone-900 min-h-screen flex flex-col antialiased selection:bg-[#d9481b] selection:text-white">
+  <body
+    id="top"
+    class:list={[
+      'bg-[#f7f6f2] text-stone-900 min-h-screen flex flex-col antialiased selection:bg-[#d9481b] selection:text-white',
+      siteConfig.wipOverlay && 'overflow-hidden',
+    ]}
+  >
+    {siteConfig.wipOverlay && <WipOverlay />}
     <!-- Sticky Architectural Navigation -->
-    <header class="sticky top-0 z-50 backdrop-blur-md bg-[#f7f6f2]/90 border-b border-[#d6d3c9] transition-all">
+    <header class="sticky top-0 z-50 backdrop-blur-md bg-[#f7f6f2]/90 border-b border-[#d6d3c9] transition-all" inert={siteConfig.wipOverlay || undefined}>
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
         <!-- Brand / Monogram -->
         <a href={`${baseUrl}/`} class="flex items-center gap-3 group">
@@ -132,12 +140,12 @@ const baseUrl = import.meta.env.BASE_URL.replace(/\/$/, '');
     </header>
 
     <!-- Main Viewport -->
-    <main class="flex-1">
+    <main class="flex-1" inert={siteConfig.wipOverlay || undefined}>
       <slot />
     </main>
 
     <!-- Footer -->
-    <footer class="border-t border-[#d6d3c9] bg-[#f7f6f2]">
+    <footer class="border-t border-[#d6d3c9] bg-[#f7f6f2]" inert={siteConfig.wipOverlay || undefined}>
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-stone-600">
         <div>
           <span class="font-semibold text-stone-900">{siteConfig.authorName}</span>
